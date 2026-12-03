@@ -4,19 +4,118 @@ No-limit Texas Hold'em bot for the CSC 4444 tournament server. It is a rewrite o
 `group-2` bot from [CSC4444GroupProject](https://github.com/MatinEsmaeili00/CSC4444GroupProject),
 fixing the problems that made it go bust in the tournament logs (`match_data_2.jsonl`).
 
-## Quick start
+## Connecting to the tournament server
+
+You need Python 3.10 or newer, plus two things from the instructor or TA:
+
+1. **The server address**, a websocket URL such as `ws://<host>:<port>/ws`.
+2. **Your team's player ID.** We were `group-2`.
+
+Install the dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
+Connect:
+
 ```bash
-python run_bot.py group-2 ws://SERVER:8000/ws
+python run_bot.py group-2 ws://SERVER_ADDRESS:PORT/ws --name "group-2"
 ```
+
+- `player_id` (first argument): the ID the server tracks you by. Use the one you were assigned.
+- `--name`: the display name on the scoreboard. It defaults to the player ID.
+- `--quiet`: stops the bot printing one line per decision.
+
+On connecting, the bot sends `{"type": "join", "player_id": ..., "name": ...}` and then acts
+whenever a `state` message says it is `current_turn`. Your machine must be able to reach the
+server, so you may need the same network or the campus VPN. If the connection drops, the bot
+reconnects with backoff (1 s, 2 s, 4 s, ... up to 15 s). Stop it with Ctrl+C.
+
+Before a match, run the tests:
 
 ```bash
 python -m pytest -q
 ```
+
+## The algorithm, and why we chose it
+
+### What it is
+
+The bot combines **Monte Carlo simulation** with **range-based opponent modelling**. Each
+decision runs through four steps.
+
+1. **Read the table** (`state.py`, `tracker.py`). The bot parses the server state and
+   updates a log of what every opponent has done this hand: limp, call, raise, re-raise,
+   all-in, and how big each bet was relative to the pot. It also keeps long-run stats per
+   opponent: VPIP (how often they put chips in preflop), PFR (how often they raise
+   preflop) and aggression (share of their actions that are bets or raises).
+
+2. **Estimate each opponent's range** (`ranges.py`, `strategy.opponent_tops`). Each of the
+   1,326 possible two-card hands gets a weight for how likely the opponent is to hold it
+   given what they did. This is a simplified Bayesian update: every action filters out the
+   hands that player would not have played that way.
+   - Preflop, hands are ranked using a precomputed table of all 169 starting-hand types
+     (`preflop_table.py`, built by simulation in `tools/gen_preflop_table.py`). A raiser is
+     weighted towards about the top 22% of hands, a 3-bettor about the top 9%, a limper the
+     top 55%.
+   - After the flop, every possible hand is ranked on the actual board (made hand plus a
+     bonus for flush and straight draws). Each bet keeps only the top part of that ranking,
+     and bigger bets keep less: a half-pot bet keeps about 62%, a pot-size bet about 38%,
+     an all-in at most 25%.
+   - The edges are soft rather than hard cutoffs, and a small floor weight leaves room for
+     bluffs.
+   - The long-run stats adjust these ranges: maniacs get wider ranges, so we call them down
+     more, and nits get tighter ones.
+
+3. **Monte Carlo equity** (`equity.py`). The bot runs thousands of simulated hands. In each
+   one it draws a hand for every opponent from that opponent's weighted range, deals the
+   rest of the board, and checks who wins. Equity is the share of the pot we win on average.
+   The loop stops at a time deadline, so it can never hit the server's 15 s action clock.
+   About 2,500 simulations take around 0.3 s even in a 10-way pot.
+
+4. **Decide** (`strategy.py`). Equity is compared with the price:
+   - **Call** if `equity >= to_call / (pot + to_call) + margin`. The margin adds 2% when
+     more betting is still to come and 3% when the call risks more than half the stack.
+   - **Value-bet or raise** when equity against the opponent's range is high: 0.62 to bet
+     heads-up, 0.80 to raise heads-up, lower thresholds multiway. Bets are 60% to 85% of the
+     pot. If a raise would commit 45% of the stack, the bot goes all-in instead.
+   - **Preflop** uses position-based opening ranges with no limping, 3-bets premium hands,
+     set-mines small pairs when the price is cheap, and plays push/fold at 12 BB or less.
+   - **Safety rules:** never fold when checking is free, clamp every raise to a legal
+     amount, and fall back to check or fold on any error.
+
+### Why this approach
+
+- **It fixes the leak that cost us the tournament.** The old bot also used Monte Carlo, but
+  against random opponent hands. Random hands almost never hold two pair or a set, so a
+  pot-size bet looked like a bluff and the bot called with king-high and bottom pair. The
+  algorithm was sound; the opponent model was missing. Weighting opponent hands by their
+  actions is the smallest change that fixes it (see [LEAKS.md](LEAKS.md)).
+- **It fits the time limit.** We get 15 seconds per action and run in pure Python.
+  Simulation with a deadline always answers in time, and its accuracy grows with whatever
+  time is available.
+- **It handles any table size.** Tables ranged from 2 to 12 players, with stacks changing
+  constantly. Equity simulation works the same for any number of opponents, while
+  precomputed solver strategies do not.
+- **It needs no training data.** We only had two match logs. A learned model such as a
+  neural network or reinforcement learning would overfit to them. This approach needs only
+  the rules of poker and a few interpretable thresholds.
+- **It adapts to opponents.** The tracker learns each bot's tendencies during the match.
+  That matters because classmates' bots tend to be exploitable in predictable ways (always
+  shoving, never bluffing, and so on).
+- **It is explainable and testable.** Every decision prints its equity, the price it faced
+  and the reason (`eq=0.30 need=0.43 fold`). That made it possible to replay the real
+  tournament log (`tools/replay_log.py`) and measure each leak (`sim/leak_report.py`).
+
+### Alternatives we considered
+
+| Approach | Why not |
+|---|---|
+| CFR / game-theory-optimal solver (as used by Libratus and Pluribus) | Needs huge precomputed strategy tables, mainly for heads-up. Doesn't fit 2 to 12 players with changing stacks, or our compute and time. |
+| Reinforcement learning or neural networks | Needs far more games than we have, is hard to debug, and its mistakes can't be explained. |
+| Pure rules / hand charts | Simple, but ignores pot odds and opponent behaviour. We use a chart only for preflop opening, where it works well. |
+| Monte Carlo against random hands (the old bot) | Fast and simple, but overestimates weak hands against real bets. This is what busted us. |
 
 ## What went wrong with the old bot
 
