@@ -117,6 +117,68 @@ decision runs through four steps.
 | Pure rules / hand charts | Simple, but ignores pot odds and opponent behaviour. We use a chart only for preflop opening, where it works well. |
 | Monte Carlo against random hands (the old bot) | Fast and simple, but overestimates weak hands against real bets. This is what busted us. |
 
+## What we did differently from the original
+
+Both bots use Monte Carlo simulation and pot odds. The difference is what they simulate
+against and how they use the result. Side by side:
+
+### Estimating the chance of winning
+
+| | Original (`bot/equity.py`) | New (`holdem_bot/`) |
+|---|---|---|
+| Opponents' cards | Uniformly random, whatever they bet | Weighted guesses that narrow with every action (`ranges.py`) |
+| A big bet or all-in | Ignored, so random hands make king-high look like 40%+ | Narrows their likely hands to the top 25% to 40% on that board, depending on size |
+| Preflop raisers | Ignored | Weighted to about the top 22% of hands (3-bettors about the top 9%) |
+| Opponent tendencies | Not tracked | VPIP, preflop raise rate and aggression per opponent (`tracker.py`); ranges widen against maniacs and tighten against nits |
+| Draws | Counted only through simulation | Also ranked as draws (flush and straight) when guessing a bettor's hand |
+| Simulations | 2,000 to 3,000 fixed, time checked only after all of them | About 2,500, stops at a deadline; cards converted to treys format once |
+
+### Preflop
+
+| | Original | New (`strategy._preflop`) |
+|---|---|---|
+| Hand selection | Same equity-vs-pot-odds check as later streets, so it called with almost anything (T3o, 72o) | Ranked table of all 169 starting hands (`preflop_table.py`) |
+| First in | Mostly limped. The big blind counts as a bet, so it raised only when random-hand equity was above 0.60, which few hands reach except heads-up | Raises to 3× BB (2.5× heads-up) with a range that depends on seat position, about the top 13% to 40% (62% heads-up); folds the rest |
+| Facing a raise | Called if random-hand equity beat the price | Calls if equity against the raiser's range is good enough, with extra margin out of position |
+| Strong hands | Same as everything else | Re-raises premium hands for value (QQ+, AK and similar) |
+| Small pairs | No special handling | Calls cheap raises to try to hit a set |
+| Short stack (≤ 12 BB) | No special handling | All-in or fold |
+
+### After the flop
+
+| | Original (`bot/decision.py`) | New (`strategy._postflop`) |
+|---|---|---|
+| Betting when checked to | Only above 0.70 random-hand equity, three-quarters of the pot | Value-bets above 0.62 heads-up (lower multiway), 60% to 75% of the pot; continuation-bets the flop about 55% of the time after raising preflop |
+| Calling | Called whenever equity was no more than 5% below the pot odds | Equity must beat the pot odds by a margin: +2% if more betting is to come, +3% if the call risks over half the stack |
+| Raising | Above 0.60 equity, again and again when re-raised | Above 0.80 against the narrowed range (0.66 multiway), capped re-raises per street |
+| Big raises | Could leave itself a tiny stack, then have to call it off | Goes all-in once a raise would commit 45% of the stack |
+| Free checks | Could fold when checking was free | Never folds when it can check |
+
+### Connection and safety
+
+| | Original (`bot/client.py`) | New (`holdem_bot/client.py`) |
+|---|---|---|
+| Rejected action | Waited until the server timed it out | Sends a safe check or fold straight away |
+| Dropped connection | Crashed | Reconnects with backoff (1 s up to 15 s) |
+| Thinking time | Ran on the event loop, so pings could stall | Runs in a worker thread, so websocket pings keep flowing |
+| Errors in the strategy | Fell back to check or fold | Same, plus every raise is clamped to a legal amount |
+| Logging | Printed the previous turn's equity | Prints this turn's equity, the price and the reason (`eq=0.30 need=0.43 fold`) |
+| Package | `bot/init.py` (not a real package marker) | `holdem_bot/__init__.py` |
+
+### Testing (the original had none)
+
+| Tool | What it does |
+|---|---|
+| `sim/engine.py` | Offline table that copies the server's message format and rules, so the real bot code runs unchanged |
+| `sim/run_match.py` | Plays any lineup of bots for many matches and reports profit, busts, wins and illegal actions |
+| `sim/leak_report.py` | Labels every decision where the original bot differs from the new one and totals the chips each leak costs |
+| `tools/replay_log.py` | Replays a real tournament log through the new bot and prints where it would act differently |
+| `tests/` | Regression tests for the four hands that busted us, plus tests for legal actions and the engine |
+
+The problems these changes fix, with the real hands that showed them, are in
+[What went wrong with the old bot](#what-went-wrong-with-the-old-bot). The cost of each one in
+chips is in [Where the original bot loses its chips](#where-the-original-bot-loses-its-chips).
+
 ## Offline test: new bot vs the original (100 matches)
 
 We played the new bot against the original `group-2` bot (unchanged code in `sim/legacy/`)
@@ -149,7 +211,7 @@ bot averaged −720 chips per match and went bust 86 times in this run.
 |---|---|---|---|---|
 | **L1** | Called a big bet or all-in with a weak hand | 321 | **−85,315** | 88% |
 | **L3** | Limped or called preflop with junk (72o, T2o, Q3s...) | 498 | −32,302 | 59% |
-| **L7** | Never raised first preflop; just called the blind | 462 | −23,482 | 42% |
+| **L7** | Rarely raised first preflop; usually just called the blind | 462 | −23,482 | 42% |
 | **L2** | Raised or re-raised with a medium hand | 213 | −17,565 | 38% |
 | L4b | Called a small bet with nothing (chasing) | 4 | −2,379 | 100% |
 | L5 | Checked or called with a strong hand instead of betting | 158 | −2,206 | 25% |
@@ -241,8 +303,9 @@ The second-biggest leak. It comes from two habits:
   beat the price of calling the blind, so the bot plays 72o, T2o and Q3s. Fix: fold hands
   outside a starting-hand range. Even a simple chart, like `nit.is_premium` in the team's
   `testing/strategies`, widened by seat position, is better than the equity check preflop.
-- **Never raising first (L7, −23,482).** `choose_action` only raises above 0.70 equity, which
-  random-hand equity almost never reaches preflop, so the bot limps and gives the big blind a
+- **Rarely raising first (L7, −23,482).** Preflop the big blind counts as a bet, so
+  `choose_action` raises only when random-hand equity is above 0.60 and beats the pot odds by
+  5%. Few hands reach that except heads-up, so the bot usually limps and gives the big blind a
   free flop. Fix: when no one has raised yet, raise to about 3× the big blind with your opening
   range (2.5× heads-up), and fold the rest.
 - **Short stacks:** with 12 big blinds or fewer, go all-in or fold instead of calling small raises.

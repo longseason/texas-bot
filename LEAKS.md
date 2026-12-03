@@ -102,7 +102,8 @@ This prints every logged decision where the new bot would have acted differently
 - Thin value bets or bluffs by the original bot. These are rare.
 
 ### L7: Never open-raising preflop
-- **Original:** never raised first. It limped and let the big blind see a free flop.
+- **Original:** rarely raised first. It raised only above 0.60 random-hand equity, which few
+  hands reach except heads-up, so it usually limped and let the big blind see a free flop.
 - **New:** open-raises by seat, from the top 13% of hands with 6 or more players still to act
   up to the top 40% from the button, and 62% heads-up. The raise is 3 BB (2.5 BB heads-up)
   plus 1 BB per limper. With 12 BB or less it goes all-in or folds.
