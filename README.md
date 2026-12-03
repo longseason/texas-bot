@@ -186,6 +186,98 @@ python -m sim.run_match --lineup new,legacy --matches 100 --seed 2026 -v
 python -m sim.leak_report --lineup legacy,new --matches 100 --seed 2026 --examples 3
 ```
 
+## What to fix in the original bot
+
+If you want to patch the original bot (CSC4444GroupProject) instead of switching to this one,
+these are the fixes in order of how many chips each leak cost in the 100-match leak report.
+File names refer to the original repo.
+
+### How to test each fix
+
+Copy your changed files into `sim/legacy/` in this repo, then run:
+
+```bash
+python -m sim.run_match --lineup new,legacy --matches 100 --seed 2026
+```
+
+```bash
+python -m sim.leak_report --lineup legacy,new --matches 100 --seed 2026
+```
+
+The current baseline is −760 chips per match with 88 busts for `legacy`, and −85,315 chips
+for L1. A fix worked if the average profit goes up and its leak row shrinks. Change one thing
+at a time, so you know which fix helped.
+
+### 1. Stop calling big bets with weak hands (L1, −85,315 chips)
+
+The biggest leak by far. It cost more than all the others combined, and it lost the four
+hands (17, 50, 58, 61) that busted us in match 2.
+
+- **Cause:** `bot/equity.py` simulates opponents holding random cards, so a pot-size bet or
+  an all-in looks like it could be anything. King-high and bottom pair end up with 40% to 55%
+  "equity", which beats the pot odds in `bot/decision.py`.
+- **Quick fix (a few lines in `choose_action`):** when facing a bet, lower the equity before
+  comparing it with the pot odds. Lower it more the bigger the bet is relative to the pot, for
+  example 15% for a half-pot bet and 30% or more for a pot-size bet or all-in. Use the
+  discounted equity for the raise check as well, otherwise the bot can still raise a medium
+  hand and then call off its stack (hand 50).
+- **Risk:** a flat discount makes the bot fold to every big bet, bluffs included, so an
+  aggressive bot can push it around. Check that the result against `maniac` doesn't get worse:
+
+  ```bash
+  python -m sim.run_match --lineup legacy,maniac --matches 50
+  ```
+
+- **Full fix:** simulate against weighted opponent hands that narrow with each bet, and track
+  how aggressive each opponent is. That's what this repo does (`ranges.py`, `tracker.py`,
+  `strategy.opponent_tops`).
+- **Untested:** we haven't measured how much of the gap the quick fix closes. Run the test above.
+
+### 2. Fix preflop play (L3 + L7, about −55,800 chips)
+
+The second-biggest leak. It comes from two habits:
+
+- **Limping and calling with junk (L3, −32,302).** Against random hands almost any two cards
+  beat the price of calling the blind, so the bot plays 72o, T2o and Q3s. Fix: fold hands
+  outside a starting-hand range. Even a simple chart, like `nit.is_premium` in the team's
+  `testing/strategies`, widened by seat position, is better than the equity check preflop.
+- **Never raising first (L7, −23,482).** `choose_action` only raises above 0.70 equity, which
+  random-hand equity almost never reaches preflop, so the bot limps and gives the big blind a
+  free flop. Fix: when no one has raised yet, raise to about 3× the big blind with your opening
+  range (2.5× heads-up), and fold the rest.
+- **Short stacks:** with 12 big blinds or fewer, go all-in or fold instead of calling small raises.
+
+### 3. Stop raise wars with medium hands (L2, −17,565 chips)
+
+- **Cause:** `choose_action` raises whenever equity is above 0.60, and when re-raised it runs
+  the same check again, so it keeps re-raising.
+- **Fix:** raise only with clearly strong hands (about 0.80 equity once fix 1 is in). Allow at
+  most one re-raise per street unless the hand is near the nuts. Once a raise would put in 45%
+  of your stack, go all-in rather than leave yourself a small stack you'll have to call off.
+
+### 4. Bet strong hands (L5, −2,206 chips)
+
+Small, but it's free value. The bot only bets above 0.70 equity when checked to. Bet about
+60% to 75% of the pot with strong hands, and continuation-bet the flop sometimes after raising
+preflop.
+
+### 5. Robustness fixes (no chips in the simulator, but they protect you on the real server)
+
+The simulator showed **no illegal actions** from the original bot, so there's no illegal raise
+to fix. These are the real plumbing problems:
+
+- **Rejected actions:** in `bot/client.py`, a rejected action leaves the bot waiting until the
+  server times it out. Send a safe action straight away: check if checking is free, otherwise
+  fold.
+- **Time limit:** the 10 s budget is checked only *after* all simulations finish, so it can't
+  stop a slow run. Check the clock inside the simulation loop, and convert cards to treys
+  format once rather than calling `Card.new()` in every simulation.
+- **Reconnect:** add a reconnect loop with backoff in case the connection drops.
+- **Duplicate check:** the duplicate-message signature ignores pot and stack. A missed turn is
+  unlikely, because `pending` resets when the server confirms the action, but adding pot and
+  stack makes it safe even if a confirmation is lost.
+- **Package file:** rename `bot/init.py` to `bot/__init__.py`.
+
 ## What went wrong with the old bot
 
 For a full list of differences from the original bot, and a report that measures how many chips each leak costs when the two play each other (`python -m sim.leak_report`), see **[LEAKS.md](LEAKS.md)**.
