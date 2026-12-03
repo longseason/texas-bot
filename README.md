@@ -20,6 +20,8 @@ python -m pytest -q
 
 ## What went wrong with the old bot
 
+For a full list of differences from the original bot, and a report that measures how many chips each leak costs when the two play each other (`python -m sim.leak_report`), see **[LEAKS.md](LEAKS.md)**.
+
 Our bot played as `group-2` in match 2. Replaying the old `choose_action()` on the logged game
 states reproduces its real actions in 86 of 88 decisions, so the log shows what the code did.
 It went from 4,697 chips (first place) to 0 in 15 hands.
@@ -49,6 +51,7 @@ sim/
   engine.py         offline NLHE table that emits server-format payloads
   agents.py         old bot (legacy), shark, and the team's test strategies
   run_match.py      python -m sim.run_match --lineup new,legacy,shark,maniac --matches 20
+  leak_report.py    python -m sim.leak_report  (chips lost per leak by the original bot)
   legacy/           unchanged copy of the old bot, for comparison
 tools/
   replay_log.py     python tools/replay_log.py match_data_2.jsonl group-2
