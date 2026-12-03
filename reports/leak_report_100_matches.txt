@@ -1,0 +1,155 @@
+match 1/100: legacy -1000
+match 2/100: legacy -1000
+match 3/100: legacy -1000
+match 4/100: legacy -1000
+match 5/100: legacy +1000
+match 6/100: legacy -1000
+match 7/100: legacy -1000
+match 8/100: legacy -1000
+match 9/100: legacy -1000
+match 10/100: legacy +1000
+match 11/100: legacy -1000
+match 12/100: legacy -1000
+match 13/100: legacy -1000
+match 14/100: legacy -1000
+match 15/100: legacy -1000
+match 16/100: legacy -1000
+match 17/100: legacy -1000
+match 18/100: legacy -1000
+match 19/100: legacy -1000
+match 20/100: legacy -1000
+match 21/100: legacy +1000
+match 22/100: legacy -1000
+match 23/100: legacy -1000
+match 24/100: legacy -1000
+match 25/100: legacy +1000
+match 26/100: legacy -1000
+match 27/100: legacy -1000
+match 28/100: legacy -1000
+match 29/100: legacy +1000
+match 30/100: legacy -1000
+match 31/100: legacy -1000
+match 32/100: legacy -1000
+match 33/100: legacy -1000
+match 34/100: legacy -1000
+match 35/100: legacy -1000
+match 36/100: legacy -1000
+match 37/100: legacy -1000
+match 38/100: legacy -1000
+match 39/100: legacy -1000
+match 40/100: legacy +1000
+match 41/100: legacy -1000
+match 42/100: legacy +1000
+match 43/100: legacy +1000
+match 44/100: legacy -1000
+match 45/100: legacy +1000
+match 46/100: legacy -1000
+match 47/100: legacy -1000
+match 48/100: legacy -1000
+match 49/100: legacy -1000
+match 50/100: legacy -1000
+match 51/100: legacy -1000
+match 52/100: legacy -1000
+match 53/100: legacy +1000
+match 54/100: legacy -1000
+match 55/100: legacy -1000
+match 56/100: legacy -1000
+match 57/100: legacy -1000
+match 58/100: legacy -1000
+match 59/100: legacy -1000
+match 60/100: legacy -1000
+match 61/100: legacy -1000
+match 62/100: legacy -1000
+match 63/100: legacy -1000
+match 64/100: legacy -1000
+match 65/100: legacy -1000
+match 66/100: legacy -1000
+match 67/100: legacy -1000
+match 68/100: legacy -1000
+match 69/100: legacy -1000
+match 70/100: legacy -1000
+match 71/100: legacy -1000
+match 72/100: legacy -1000
+match 73/100: legacy -1000
+match 74/100: legacy -1000
+match 75/100: legacy -1000
+match 76/100: legacy -1000
+match 77/100: legacy -1000
+match 78/100: legacy -1000
+match 79/100: legacy +1000
+match 80/100: legacy +1000
+match 81/100: legacy -1000
+match 82/100: legacy -1000
+match 83/100: legacy -1000
+match 84/100: legacy -1000
+match 85/100: legacy -1000
+match 86/100: legacy -1000
+match 87/100: legacy -1000
+match 88/100: legacy +1000
+match 89/100: legacy -1000
+match 90/100: legacy -1000
+match 91/100: legacy -1000
+match 92/100: legacy -1000
+match 93/100: legacy -1000
+match 94/100: legacy +1000
+match 95/100: legacy -1000
+match 96/100: legacy -1000
+match 97/100: legacy -1000
+match 98/100: legacy -1000
+match 99/100: legacy -1000
+match 100/100: legacy -1000
+
+Legacy bot over 100 matches (lineup ['legacy', 'new']): avg -720 chips/match, busted 86x
+
+Hands where the legacy bot made a decision the new bot would not.
+'chips' = legacy's net result in those hands (a hand with two leaks counts in both).
+
+leak  hands    chips  per hand  lost%  description
+L1      321   -85315      -266    88%  Calls a big bet/shove with a weak hand (equity vs random hands)
+L3      498   -32302       -65    59%  Limps or calls preflop with junk
+L7      462   -23482       -51    42%  Doesn't open-raise preflop (limps/checks a playable hand)
+L2      213   -17565       -82    38%  Raises / re-raises a medium hand (raise war)
+L4b       4    -2379      -595   100%  Calls a small bet with a hand the new bot folds (chasing)
+L5      158    -2206       -14    25%  Passive with a strong hand (checks/calls instead of betting)
+L6       38     -694       -18    18%  Bets/raises where the new bot checks (thin or bluff bet)
+L4       27     -539       -20   100%  Folds a hand the new bot continues with
+
+--- L1: Calls a big bet/shove with a weak hand (equity vs random hands)  (worst hands)
+   -1000  H1 RIVER   [2c 7d] board=2d Qs Td 6h 4s  to_call=662   pot=1338  old=call new=fold  (eq=0.14 n=1 need=0.33 fold)
+   -1000  H1 RIVER   [Jc 7h] board=8c 6s 3s Qh Js  to_call=688   pot=1312  old=call new=fold  (eq=0.09 n=1 need=0.34 fold)
+   -1000  H1 TURN    [3c Qc] board=Jh 8s Qs Td     to_call=219   pot=1781  old=call new=fold  (eq=0.07 n=1 need=0.11 fold)
+
+--- L3: Limps or calls preflop with junk  (worst hands)
+   -1000  H1 PREFLOP [2c 7d] board=-               to_call=50    pot=90    old=call new=fold  (72o top98% eq=0.30 need=0.36 fold)
+   -1000  H1 PREFLOP [3c Qc] board=-               to_call=30    pot=70    old=call new=fold  (Q3s top45% eq=0.35 need=0.30 fold)
+    -980  H2 PREFLOP [2c Ts] board=-               to_call=30    pot=70    old=call new=fold  (T2o top80% eq=0.30 need=0.30 fold)
+
+--- L7: Doesn't open-raise preflop (limps/checks a playable hand)  (worst hands)
+    -983  H15 PREFLOP [Jd Ts] board=-               to_call=10    pot=30    old=call new=raise  (JTo top27% open)
+    -970  H3 PREFLOP [3d Qh] board=-               to_call=10    pot=30    old=call new=raise  (Q3o top59% open)
+    -950  H2 PREFLOP [As 2d] board=-               to_call=10    pot=30    old=call new=raise  (A2o top35% open)
+
+--- L2: Raises / re-raises a medium hand (raise war)  (worst hands)
+   -1000  H1 FLOP    [3c Qc] board=Jh 8s Qs        to_call=212   pot=462   old=raise 731 new=call  (eq=0.48 n=1 need=0.31 call)
+   -1000  H1 PREFLOP [Ks Js] board=-               to_call=92    pot=184   old=raise 320 new=call  (KJs top7% eq=0.47 need=0.33 call)
+    -985  H9 PREFLOP [Kc 9d] board=-               to_call=30    pot=70    old=raise 116 new=call  (K9o top22% eq=0.52 need=0.30 call)
+
+--- L4b: Calls a small bet with a hand the new bot folds (chasing)  (worst hands)
+    -874  H2 TURN    [8d 5d] board=Tc Ts Qd 5c     to_call=236   pot=1512  old=call new=fold  (eq=0.06 n=1 need=0.14 fold)
+    -658  H4 RIVER   [Js 3c] board=Kh 7c As 7s Th  to_call=273   pot=1043  old=call new=fold  (eq=0.01 n=1 need=0.21 fold)
+    -523  H5 RIVER   [6d As] board=2d Th Kd 7d 8c  to_call=208   pot=838   old=call new=fold  (eq=0.03 n=1 need=0.20 fold)
+
+--- L5: Passive with a strong hand (checks/calls instead of betting)  (worst hands)
+    -919  H17 FLOP    [Kd 7h] board=2h 7c Qh        to_call=0     pot=100   old=check new=raise  (eq=0.68 n=1 value bet)
+    -866  H47 FLOP    [8d 6s] board=3c 6d 5c        to_call=0     pot=100   old=check new=raise  (eq=0.64 n=1 value bet)
+    -816  H34 FLOP    [7s Ac] board=Qd 7h 6d        to_call=0     pot=100   old=check new=raise  (eq=0.68 n=1 value bet)
+
+--- L6: Bets/raises where the new bot checks (thin or bluff bet)  (worst hands)
+   -1000  H1 RIVER   [Jc 7h] board=8c 6s 3s Qh Js  to_call=0     pot=250   old=raise 187 new=check  (eq=0.43 n=1 check)
+    -980  H2 RIVER   [2c Ts] board=8s As Ac 5s Tc  to_call=0     pot=450   old=raise 337 new=check  (eq=0.19 n=1 check)
+    -960  H3 FLOP    [Kh 9d] board=Kc Ad 7d        to_call=0     pot=92    old=raise 69 new=check  (eq=0.61 n=1 check)
+
+--- L4: Folds a hand the new bot continues with  (worst hands)
+     -23  H28 PREFLOP [9s 2c] board=-               to_call=1957  pot=1997  old=fold new=call  (92o top90% eq=0.29 need=0.00 call)
+     -20  H10 PREFLOP [2h 7d] board=-               to_call=1839  pot=1879  old=fold new=call  (72o top98% eq=0.34 need=0.06 call)
+     -20  H10 PREFLOP [2s 5s] board=-               to_call=1920  pot=1960  old=fold new=call  (52s top88% eq=0.36 need=0.02 call)

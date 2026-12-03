@@ -117,6 +117,75 @@ decision runs through four steps.
 | Pure rules / hand charts | Simple, but ignores pot odds and opponent behaviour. We use a chart only for preflop opening, where it works well. |
 | Monte Carlo against random hands (the old bot) | Fast and simple, but overestimates weak hands against real bets. This is what busted us. |
 
+## Offline test: new bot vs the original (100 matches)
+
+We played the new bot against the original `group-2` bot (unchanged code in `sim/legacy/`)
+heads-up in the offline simulator: 100 matches of up to 100 hands, 1,000-chip starting stacks,
+10/20 blinds, seats alternating. The simulator uses the tournament server's message format and
+rules, but it is not the real server, so treat the numbers as a strong indication rather than
+a guarantee.
+
+### Result
+
+| | New bot | Original bot |
+|---|---|---|
+| Matches won | **88** | 12 |
+| Busted | 12 | **88** |
+| Average profit per match | **+760 chips** | −760 chips |
+| Illegal actions | 0 | 0 |
+
+- Every match ended with one bot taking all 2,000 chips before hand 100.
+- The new bot's 95% confidence interval is **+632 to +888 chips per match**, and its win rate
+  is **88% ± 6%**. A result this lopsided is not luck.
+
+### Where the original bot loses its chips
+
+A second, independent run of 100 matches used the leak report (`sim/leak_report.py`). At each
+of the original bot's decisions it asks the new bot what it would have done, labels each
+disagreement, and totals the chips the original bot won or lost in those hands. The original
+bot averaged −720 chips per match and went bust 86 times in this run.
+
+| Leak | What the original bot did | Hands | Chips lost | Lost the hand |
+|---|---|---|---|---|
+| **L1** | Called a big bet or all-in with a weak hand | 321 | **−85,315** | 88% |
+| **L3** | Limped or called preflop with junk (72o, T2o, Q3s...) | 498 | −32,302 | 59% |
+| **L7** | Never raised first preflop; just called the blind | 462 | −23,482 | 42% |
+| **L2** | Raised or re-raised with a medium hand | 213 | −17,565 | 38% |
+| L4b | Called a small bet with nothing (chasing) | 4 | −2,379 | 100% |
+| L5 | Checked or called with a strong hand instead of betting | 158 | −2,206 | 25% |
+| L6 | Bet where the new bot checks (thin bets, bluffs) | 38 | −694 | 18% |
+| L4 | Folded a hand the new bot would play | 27 | −539 | 100% |
+
+What this shows:
+
+- **L1 is the leak that matters.** It cost more than every other leak combined (about 266 chips
+  per hand). It is the same mistake that busted us in the real tournament: equity against
+  random hands makes king-high or bottom pair look good enough to call a shove. In the worst
+  examples it called a 662-chip river bet with a pair of deuces (14% real equity) and a turn shove with
+  a pair of queens on a straight board (7%).
+- **Preflop is the second biggest problem (L3 + L7, about −56,000 chips).** The original bot
+  limps with almost anything and never raises first, so it plays big pots with weak hands and
+  gives free flops away.
+- **L2 raise wars** turn medium hands into stack-offs once the opponent re-raises.
+- **Every category is negative.** Across 100 matches there is no spot where the original bot's
+  choice did better than the new bot's. (A 12-match test earlier showed L5 and L6 slightly
+  positive, but with more data that turned out to be noise.)
+
+The full output, including the worst example hands for each leak, is in
+[`reports/new_vs_original_100_matches.txt`](reports/new_vs_original_100_matches.txt) and
+[`reports/leak_report_100_matches.txt`](reports/leak_report_100_matches.txt). See
+[LEAKS.md](LEAKS.md) for what each leak means and how the new bot handles it.
+
+To reproduce (about 2 to 4 minutes each):
+
+```bash
+python -m sim.run_match --lineup new,legacy --matches 100 --seed 2026 -v
+```
+
+```bash
+python -m sim.leak_report --lineup legacy,new --matches 100 --seed 2026 --examples 3
+```
+
 ## What went wrong with the old bot
 
 For a full list of differences from the original bot, and a report that measures how many chips each leak costs when the two play each other (`python -m sim.leak_report`), see **[LEAKS.md](LEAKS.md)**.
@@ -154,6 +223,7 @@ sim/
   legacy/           unchanged copy of the old bot, for comparison
 tools/
   replay_log.py     python tools/replay_log.py match_data_2.jsonl group-2
+reports/            saved output of the 100-match test against the original bot
 tests/              regressions for the hands that busted us, plus legality and engine tests
 ```
 

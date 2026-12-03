@@ -46,6 +46,8 @@ How to read it:
 - A positive row means the original bot's choice worked out in those hands. That doesn't make
   it a leak, and it may point to a spot where the new bot is too cautious. In this run that is
   L5 (passive with a strong hand) and L6 (bets where the new bot checks).
+- Small runs are noisy. In the 100-match run (results in the README and in `reports/`), every
+  leak came out negative, including L5 and L6.
 - A hand with two leaks counts towards both rows.
 
 To check the real tournament log instead of simulated games:
